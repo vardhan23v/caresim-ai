@@ -64,6 +64,27 @@ export interface UseSpeechRecognitionReturn {
   error: string | null;
   start: () => void;
   stop: () => void;
+  clearError: () => void;
+}
+
+// Friendly mapping: raw codes like "network" alarm users without helping.
+// "network" means Chrome could not reach its online speech service.
+function friendlyError(code: string, fallback: string): string {
+  switch (code) {
+    case "network":
+      return "Voice recognition needs an internet connection (Chrome sends audio to a speech service). Check your connection and try again — or just type your message below.";
+    case "not-allowed":
+    case "service-not-allowed":
+      return "Microphone access was denied. Allow microphone permission for this site, or type your message below.";
+    case "audio-capture":
+      return "No microphone was found, or it is in use by another app. Type your message below instead.";
+    case "no-speech":
+      return "I didn't hear anything — try speaking again, or type your message.";
+    case "aborted":
+      return fallback; // intentional stop; caller usually clears this
+    default:
+      return fallback || "Speech recognition error.";
+  }
 }
 
 export function useSpeechRecognition(
@@ -87,6 +108,7 @@ export function useSpeechRecognition(
 
   const start = useCallback(() => {
     if (recognitionRef.current) return; // guard double-start
+    setError(null); // clear any previous attempt's error for a clean retry
     const Ctor = getSpeechRecognitionConstructor();
     if (!Ctor) {
       setError("Speech recognition is not supported in this browser.");
@@ -129,14 +151,7 @@ export function useSpeechRecognition(
     };
 
     recognition.onerror = (event) => {
-      const parts = [event.error, event.message].filter(
-        (part, index, arr) => Boolean(part) && arr.indexOf(part) === index,
-      );
-      setError(
-        parts.length > 0
-          ? `Speech recognition error: ${parts.join(" - ")}`
-          : "Speech recognition error.",
-      );
+      if (event.error !== "aborted") setError(friendlyError(event.error, event.message || ""));
       setListening(false);
       if (recognitionRef.current === recognition) recognitionRef.current = null;
     };
@@ -160,6 +175,8 @@ export function useSpeechRecognition(
     recognitionRef.current?.stop();
   }, []);
 
+  const clearError = useCallback(() => setError(null), []);
+
   useEffect(() => {
     return () => {
       const recognition = recognitionRef.current;
@@ -174,5 +191,5 @@ export function useSpeechRecognition(
     };
   }, []);
 
-  return { supported, listening, interimTranscript, error, start, stop };
+  return { supported, listening, interimTranscript, error, start, stop, clearError };
 }
