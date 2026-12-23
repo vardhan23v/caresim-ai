@@ -56,6 +56,9 @@ export default function Home() {
     : "idle";
   const elapsedSeconds = startedAt ? Math.max(0, Math.floor((nowTick - startedAt) / 1000)) : 0;
   const elapsedLabel = `${String(Math.floor(elapsedSeconds / 60)).padStart(2, "0")}:${String(elapsedSeconds % 60).padStart(2, "0")}`;
+  // Exactly one voice message at a time: this note replaces pill + hint when active.
+  const voiceNoteKind = !hideVoiceNote && (voiceState === "network_error" || voiceState === "permission_denied" || voiceState === "unavailable" || voiceState === "error")
+    ? voiceState : null;
 
   useEffect(() => {
     if (screen !== "live") return;
@@ -340,15 +343,15 @@ export default function Home() {
               </div>
             </form>
 
-            {!hideVoiceNote && (voiceState === "network_error" || voiceState === "permission_denied" || voiceState === "unavailable" || voiceState === "error") && (
+            {voiceNoteKind && (
               <div role="note" className="mt-3 flex flex-wrap items-center gap-2 rounded-xl border border-border bg-surface px-3 py-2">
                 <p className="min-w-48 flex-1 text-xs leading-relaxed text-ink/85">
-                  {voiceState === "network_error" && "Voice input is temporarily unavailable. You can continue by typing."}
-                  {voiceState === "permission_denied" && "Microphone permission was denied. You can continue by typing, or allow access and retry."}
-                  {voiceState === "unavailable" && "Voice input isn't supported in this browser. You can continue by typing."}
-                  {voiceState === "error" && "Voice had a problem. You can continue by typing."}
+                  {voiceNoteKind === "network_error" && "Voice input is temporarily unavailable on this connection. You can continue by typing — or turn off any VPN and retry."}
+                  {voiceNoteKind === "permission_denied" && "Microphone permission was denied. You can continue by typing, or allow access and retry."}
+                  {voiceNoteKind === "unavailable" && "Voice input isn't supported in this browser. You can continue by typing."}
+                  {voiceNoteKind === "error" && "Voice had a problem. You can continue by typing."}
                 </p>
-                {(voiceState === "network_error" || voiceState === "permission_denied") && (
+                {(voiceNoteKind === "network_error" || voiceNoteKind === "permission_denied") && (
                   <Button type="button" variant="secondary" onClick={() => { recognition.clearError(); startListening(); }}>
                     Retry microphone
                   </Button>
@@ -360,17 +363,21 @@ export default function Home() {
             )}
 
             <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-              <StatusIndicator status={voiceState} />
+              {voiceNoteKind
+                ? <span aria-hidden="true" className="hidden" />
+                : <StatusIndicator status={voiceState} />}
               <p className="flex items-center gap-1">
                 <Button variant="ghost" type="button" className="min-h-11 px-2 text-xs" onClick={() => lastReply && synthesis.speak(lastReply)} disabled={!lastReply || !synthesis.supported}>Replay voice</Button>
                 <Button variant="ghost" type="button" className="min-h-11 px-2 text-xs" onClick={synthesis.stop} disabled={!synthesis.speaking}>Stop voice</Button>
               </p>
             </div>
-            <p className="mt-1 text-xs text-muted">
-              {recognition.supported
-                ? "Voice input and Margaret’s voice work in supported browsers. Typing always works."
-                : "Voice input isn't supported in this browser — typing works throughout."}
-            </p>
+            {!voiceNoteKind && (
+              <p className="mt-1 text-xs text-muted">
+                {recognition.supported
+                  ? "Voice input and Margaret’s voice work in supported browsers. Typing always works."
+                  : "Voice input isn't supported in this browser — typing works throughout."}
+              </p>
+            )}
           </div>
         </div>
       )}
