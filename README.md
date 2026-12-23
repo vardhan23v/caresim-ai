@@ -1,5 +1,7 @@
 # CareSim AI
 
+**Live:** https://caresim-ai.vercel.app · **Repo:** https://github.com/vardhan23v/caresim-ai
+
 AI-powered elderly-care communication training simulator. Students practise
 talking with **Margaret Wilson** (fictional, 82), a care-home resident who is
 reluctant to take a shower. Feedback covers **communication, consent and
