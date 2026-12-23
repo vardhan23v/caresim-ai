@@ -267,7 +267,7 @@ export default function Home() {
                     disabled={!recognition.supported || busy}
                     aria-pressed={recognition.listening}
                     aria-label={recognition.listening ? "Stop listening" : "Start voice input"}>
-                    {recognition.listening ? "Stop" : <><span aria-hidden="true">🎙</span> Speak</>}
+                    {recognition.listening ? "Stop listening" : "Speak"}
                   </Button>
                 </span>
                 <Button type="submit" disabled={busy || !input.trim()}>Send</Button>

@@ -10,7 +10,7 @@ export function Button({ className = "", variant = "primary", type = "button", .
     secondary: "bg-secondary text-ink hover:bg-primary hover:text-white",
     ghost: "bg-transparent text-primary hover:bg-secondary",
   }[variant];
-  return <button type={type} className={`inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-50 ${styles} ${className}`} {...p} />;
+  return <button type={type} className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-4 py-3 text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-50 ${styles} ${className}`} {...p} />;
 }
 
 export function Card({ children, className = "" }: { children: ReactNode; className?: string }) {
