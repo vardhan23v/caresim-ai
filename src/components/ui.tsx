@@ -1,4 +1,5 @@
 import type { ButtonHTMLAttributes, ReactNode } from "react";
+import type { CategoryFeedback, VoiceState } from "@/lib/contracts";
 
 // Small reusable primitives (DESIGN.md §10). Plain elements styled with the
 // design tokens — no component-library dependency needed for these.
@@ -32,11 +33,10 @@ export function Avatar({ name = "Margaret Wilson", size = "lg" }: { name?: strin
   );
 }
 
-type Status = "idle" | "listening" | "processing" | "speaking" | "error";
-const STATUS_LABEL: Record<Status, string> = {
-  idle: "Ready", listening: "Listening…", processing: "Margaret is thinking…", speaking: "Margaret is speaking", error: "Something went wrong",
+const STATUS_LABEL: Record<VoiceState, string> = {
+  idle: "Ready", listening: "Listening…", processing: "Margaret is thinking…", speaking: "Margaret is speaking", error: "Something went wrong", completed: "Session completed",
 };
-export function StatusIndicator({ status }: { status: Status }) {
+export function StatusIndicator({ status }: { status: VoiceState }) {
   return (
     <p role="status" aria-live="polite" className="text-sm font-medium text-primary-dark">
       <span aria-hidden className={`mr-2 inline-block size-2.5 rounded-full align-middle ${status === "listening" ? "bg-danger" : status === "error" ? "bg-danger" : "bg-primary"}`} />
@@ -70,15 +70,47 @@ export function AlertPanel({ title, children }: { title: string; children: React
   );
 }
 
-/** Phase 1 layout for a feedback category: intentionally shows no score.
- *  Real scores + evidence arrive with the Phase 6 assessment engine. */
-export function ScoreCard({ title, children }: { title: string; children?: ReactNode }) {
+/** One assessment category with its score and transcript evidence.
+ *  Every score is rendered alongside the evidence it came from. */
+export function ScoreCard({ category }: { category: CategoryFeedback }) {
   return (
     <Card>
-      <h3 className="text-base font-semibold">{title}</h3>
-      <p className="mt-2 text-sm text-muted">
-        {children ?? "Not assessed yet — feedback is generated from your conversation in a later phase. No score is shown until there is transcript evidence."}
-      </p>
+      <div className="flex items-baseline justify-between gap-3">
+        <h3 className="text-base font-semibold">{category.category}</h3>
+        <span className="text-2xl font-bold text-primary-dark" aria-label={`${category.category} score ${category.score} out of 100`}>
+          {category.score}<span className="text-sm font-medium text-muted">/100</span>
+        </span>
+      </div>
+      <div className="mt-2 h-2 rounded-full bg-secondary" role="img" aria-label={`Score bar ${category.score} percent`}>
+        <div className="h-2 rounded-full bg-primary" style={{ width: `${category.score}%` }} />
+      </div>
+      {category.evidence.length > 0 && (
+        <div className="mt-4">
+          <h4 className="text-sm font-semibold">Evidence from your conversation</h4>
+          <ul className="mt-1 list-disc space-y-1 pl-5 text-sm text-ink/85">
+            {category.evidence.map((e, i) => <li key={i}>{e}</li>)}
+          </ul>
+        </div>
+      )}
+      {category.strengths.length > 0 && (
+        <div className="mt-4">
+          <h4 className="text-sm font-semibold">Strengths</h4>
+          <ul className="mt-1 list-disc space-y-1 pl-5 text-sm text-ink/85">
+            {category.strengths.map((s, i) => <li key={i}>{s}</li>)}
+          </ul>
+        </div>
+      )}
+      {category.improvements.length > 0 && (
+        <div className="mt-4">
+          <h4 className="text-sm font-semibold">Improvements to practise</h4>
+          <ul className="mt-1 list-disc space-y-1 pl-5 text-sm text-ink/85">
+            {category.improvements.map((s, i) => <li key={i}>{s}</li>)}
+          </ul>
+        </div>
+      )}
+      {category.evidence.length === 0 && category.strengths.length === 0 && category.improvements.length === 0 && (
+        <p className="mt-4 text-sm text-muted">No evidence recorded in this category.</p>
+      )}
     </Card>
   );
 }
