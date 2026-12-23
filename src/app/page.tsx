@@ -126,7 +126,7 @@ export default function Home() {
   const voiceError = recognition.error || synthesis.error;
 
   return (
-    <div ref={screenRef} tabIndex={-1} className="mx-auto w-full max-w-6xl px-4 py-8 outline-none">
+    <div id="screen-root" ref={screenRef} tabIndex={-1} className="mx-auto w-full max-w-6xl px-4 py-8 outline-none">
       {(error || voiceError) && (
         <div role="alert" className="mb-4 rounded-xl border border-danger/40 bg-surface px-4 py-3 text-sm text-danger">
           {error || voiceError}{" "}
@@ -138,7 +138,7 @@ export default function Home() {
         <div className="grid items-start gap-6 md:grid-cols-[1.4fr_1fr]">
           <div>
             <Badge>Training simulation</Badge>
-            <h1 className="mt-4 text-4xl font-bold leading-tight tracking-tight">Communicate with care, dignity and consent.</h1>
+            <h1 className="mt-4 text-4xl font-bold leading-[1.15] tracking-tight sm:text-5xl">Communicate with care, dignity and consent.</h1>
             <p className="mt-4 max-w-xl text-[17px] leading-relaxed text-ink/85">
               Practise a real conversation with Margaret Wilson, an 82-year-old resident who is reluctant to take a shower.
               There is no “winning” the shower — you are assessed on how you communicate, seek consent and protect dignity.
@@ -147,6 +147,19 @@ export default function Home() {
               <Button onClick={() => setScreen("intro")}>Start simulation</Button>
               <Button variant="secondary" onClick={() => setScreen("intro")}>About the scenario</Button>
             </div>
+            <ol className="mt-10 grid max-w-xl gap-3 sm:grid-cols-3" aria-label="How the simulation works">
+              {[
+                ["1", "Meet Margaret", "An 82-year-old resident who does not want a shower today."],
+                ["2", "Talk with her", "By voice or text — she adapts to how you communicate."],
+                ["3", "Review feedback", "Communication, consent and dignity, with quoted evidence."],
+              ].map(([n, title, body]) => (
+                <li key={n} className="rounded-2xl border border-border bg-surface p-4 shadow-card">
+                  <span aria-hidden className="grid size-8 place-items-center rounded-full bg-secondary text-sm font-bold text-primary-dark">{n}</span>
+                  <h2 className="mt-2 text-sm font-semibold">{title}</h2>
+                  <p className="mt-1 text-[13px] leading-relaxed text-muted">{body}</p>
+                </li>
+              ))}
+            </ol>
           </div>
           <Card>
             <div className="flex items-center gap-4">
@@ -224,11 +237,14 @@ export default function Home() {
                 <p className="text-sm capitalize text-muted">Resident, aged 82</p>
               </div>
             </div>
-            <div className="mt-4 space-y-2 text-sm">
-              <p><span className="font-semibold">Behaviour:</span> {STATE_LABEL[behaviourState]}</p>
+            <div className="mt-4 space-y-3 text-sm">
+              <p className="flex items-center gap-2"><span className="font-semibold">Behaviour:</span> <Badge>{STATE_LABEL[behaviourState]}</Badge></p>
               <p><span className="font-semibold">Trust:</span> {trust}/100</p>
-              <div className="h-2 rounded-full bg-secondary" role="img" aria-label={`Trust ${trust} out of 100`}>
-                <div className="h-2 rounded-full bg-primary transition-all" style={{ width: `${trust}%` }} />
+              <div>
+                <div className="h-2.5 rounded-full bg-secondary" role="img" aria-label={`Trust ${trust} out of 100`}>
+                  <div className="h-2.5 rounded-full bg-primary transition-all" style={{ width: `${trust}%` }} />
+                </div>
+                <p aria-hidden className="mt-1 flex justify-between text-[11px] font-medium text-muted"><span>Guarded</span><span>Trusting</span></p>
               </div>
               <p className="text-muted">Trust grows with patience and permission; it falls when Margaret feels rushed or pressured.</p>
             </div>
@@ -242,6 +258,10 @@ export default function Home() {
           </Card>
 
           <Card className="p-0">
+            <div className="flex items-center justify-between border-b border-border px-5 py-3">
+              <h2 className="text-sm font-semibold">Conversation transcript</h2>
+              <Badge>{STATE_LABEL[behaviourState]}</Badge>
+            </div>
             <div ref={scrollRef} className="max-h-[55vh] space-y-3 overflow-y-auto p-5" role="region" aria-label="Conversation transcript">
               {messages.length === 0 && (
                 <div className="rounded-xl border border-dashed border-border px-4 py-8 text-center">
@@ -249,7 +269,10 @@ export default function Home() {
                   <p className="mx-auto mt-1 max-w-md text-sm text-muted">Introduce yourself by voice or text. Margaret will respond in character.</p>
                 </div>
               )}
-              {messages.map((m, i) => <MessageBubble key={i} role={m.role} text={m.text} />)}
+              {messages.map((m, i) => (
+                <MessageBubble key={i} role={m.role} text={m.text}
+                  time={new Date(m.at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })} />
+              ))}
               {recognition.interimTranscript && <p className="rounded-xl bg-secondary/70 px-4 py-2 text-sm italic text-muted">You (speaking): {recognition.interimTranscript}</p>}
               {busy && <p className="text-sm text-muted">Margaret is thinking…</p>}
             </div>
@@ -288,6 +311,7 @@ export default function Home() {
       {screen === "escalated" && (
         <div className="mx-auto max-w-2xl">
           <h1 className="sr-only">Trainer escalation</h1>
+          <p aria-hidden className="mx-auto mb-4 grid size-14 place-items-center rounded-full bg-warning/25 text-2xl font-bold text-ink shadow-card">!</p>
           <AlertPanel title="Simulation paused — trainer support">
             <p>{ESCALATION_MESSAGE}</p>
             <p>The roleplay has stopped and Margaret will not continue this conversation. <strong>Please contact your trainer now</strong> and step away from the simulation — please also alert them directly if you can.</p>
@@ -305,6 +329,9 @@ export default function Home() {
             {feedback.overallSummary}
             {feedback.respectfulRefusal && " You accepted Margaret’s refusal gracefully: that is a positive consent outcome, whether or not a shower happened."}
           </p>
+          {feedback.respectfulRefusal && (
+            <p className="mt-3"><Badge>Respectful refusal recognised — positive consent outcome</Badge></p>
+          )}
           <h2 className="mt-6 text-lg font-semibold">Assessment categories</h2>
           <div className="mt-3 grid gap-4 md:grid-cols-3">
             <ScoreCard category={feedback.communication} />

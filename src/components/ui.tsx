@@ -14,7 +14,7 @@ export function Button({ className = "", variant = "primary", type = "button", .
 }
 
 export function Card({ children, className = "" }: { children: ReactNode; className?: string }) {
-  return <section className={`rounded-2xl border border-border bg-surface p-5 shadow-sm ${className}`}>{children}</section>;
+  return <section className={`rounded-2xl border border-border bg-surface p-5 shadow-card ${className}`}>{children}</section>;
 }
 
 export function Badge({ children }: { children: ReactNode }) {
@@ -23,7 +23,7 @@ export function Badge({ children }: { children: ReactNode }) {
 
 export function Avatar({ name = "Margaret Wilson", size = "lg" }: { name?: string; size?: "sm" | "lg" }) {
   const initials = name.split(" ").map((w) => w[0]).slice(0, 2).join("");
-  const dim = size === "lg" ? "size-20 text-2xl" : "size-9 text-xs";
+  const dim = size === "lg" ? "size-20 text-2xl ring-4 ring-secondary" : "size-9 text-xs";
   // Decorative monogram: the person's name is always adjacent text.
   return (
     <span aria-hidden="true"
@@ -38,22 +38,23 @@ const STATUS_LABEL: Record<VoiceState, string> = {
 };
 export function StatusIndicator({ status }: { status: VoiceState }) {
   return (
-    <p role="status" aria-live="polite" className="text-sm font-medium text-primary-dark">
-      <span aria-hidden className={`mr-2 inline-block size-2.5 rounded-full align-middle ${status === "listening" ? "bg-danger" : status === "error" ? "bg-danger" : "bg-primary"}`} />
+    <p role="status" aria-live="polite" className="inline-flex items-center rounded-full bg-secondary/70 px-3 py-1.5 text-sm font-medium text-primary-dark">
+      <span aria-hidden className={`mr-2 inline-block size-2.5 rounded-full ${status === "listening" ? "bg-danger" : status === "error" ? "bg-danger" : "bg-primary"}`} />
       {STATUS_LABEL[status]}
     </p>
   );
 }
 
-export function MessageBubble({ role, text }: { role: "student" | "margaret"; text: string }) {
+export function MessageBubble({ role, text, time }: { role: "student" | "margaret"; text: string; time?: string }) {
   const mine = role === "student";
   return (
     <div className={`flex ${mine ? "justify-end" : "justify-start"}`}>
       <div className={`max-w-[85%] rounded-2xl px-4 py-3 text-[15px] leading-relaxed shadow-sm ${
         mine ? "rounded-br-md bg-primary text-white" : "rounded-bl-md border border-border bg-surface"
       }`}>
-        <p className={`mb-1 text-xs font-semibold ${mine ? "text-white/85" : "text-primary-dark"}`}>
-          {mine ? "You" : "Margaret Wilson"}
+        <p className={`mb-1 flex items-baseline justify-between gap-3 text-xs font-semibold ${mine ? "text-white/85" : "text-primary-dark"}`}>
+          <span>{mine ? "You" : "Margaret Wilson"}</span>
+          {time && <time className={`text-[11px] font-normal ${mine ? "text-white/70" : "text-muted"}`}>{time}</time>}
         </p>
         <p>{text}</p>
       </div>
@@ -72,17 +73,31 @@ export function AlertPanel({ title, children }: { title: string; children: React
 
 /** One assessment category with its score and transcript evidence.
  *  Every score is rendered alongside the evidence it came from. */
+function scoreBand(score: number): string {
+  if (score >= 70) return "Established";
+  if (score >= 40) return "Developing";
+  return "Needs practice";
+}
+
 export function ScoreCard({ category }: { category: CategoryFeedback }) {
+  const r = 26;
+  const circumference = 2 * Math.PI * r;
+  const stroke = category.score >= 70 ? "var(--color-primary)" : category.score >= 40 ? "var(--color-warning)" : "var(--color-danger)";
   return (
     <Card>
-      <div className="flex items-baseline justify-between gap-3">
-        <h3 className="text-base font-semibold">{category.category}</h3>
-        <span className="text-2xl font-bold text-primary-dark" aria-label={`${category.category} score ${category.score} out of 100`}>
-          {category.score}<span className="text-sm font-medium text-muted">/100</span>
-        </span>
-      </div>
-      <div className="mt-2 h-2 rounded-full bg-secondary" role="img" aria-label={`Score bar ${category.score} percent`}>
-        <div className="h-2 rounded-full bg-primary" style={{ width: `${category.score}%` }} />
+      <div className="flex items-center justify-between gap-3">
+        <div>
+          <h3 className="text-base font-semibold">{category.category}</h3>
+          <p className="mt-0.5 text-xs font-medium uppercase tracking-wide text-muted">{scoreBand(category.score)}</p>
+        </div>
+        <div className="relative grid size-16 shrink-0 place-items-center" role="img" aria-label={`${category.category} score ${category.score} out of 100`}>
+          <svg viewBox="0 0 64 64" className="absolute inset-0 -rotate-90" aria-hidden="true">
+            <circle cx="32" cy="32" r={r} fill="none" strokeWidth="6" className="stroke-secondary" />
+            <circle cx="32" cy="32" r={r} fill="none" strokeWidth="6" strokeLinecap="round" stroke={stroke}
+              strokeDasharray={circumference} strokeDashoffset={circumference * (1 - category.score / 100)} />
+          </svg>
+          <span className="text-lg font-bold text-ink">{category.score}<span className="text-[11px] font-medium text-muted">/100</span></span>
+        </div>
       </div>
       {category.evidence.length > 0 && (
         <div className="mt-4">
