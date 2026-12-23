@@ -40,14 +40,15 @@ English phrase-list coverage.
 
 **Limitations.** Keyword-based safety and assessment; English only; voice
 quality browser-dependent (Chrome reference); in-memory rate limits/store
-unless Redis configured; live model availability/pricing must be confirmed
-in Google AI Studio (the default model's pricing section was absent from
-the public pricing page at time of writing).
+unless Redis configured; model availability changes over time
+(`gemini-2.5-flash` was retired mid-project — the default was switched to a
+live-verified model and remains env-configurable).
 
 **Cost per session (estimate).** Browser voice free; feedback $0 (rules).
-Gemini: ≈1.4k input + ≈120 output tokens/turn ≈ 14k/1.2k per 10-turn
-session → ≈$0.002 at Flash-Lite paid rates ($0.10/$0.40 per 1M) or ≈$0.007
-at legacy 2.5 Flash rates ($0.30/$2.50); $0 on the free tier within limits.
+Gemini (default `gemini-3.5-flash-lite`, verified live; `gemini-2.5-flash`
+now returns 404 for new keys): measured ≈600 input + ≈55 output tokens per
+turn ≈ 6k/0.6k per 10-turn session → ≈**$0.003** at paid rates
+($0.30/$2.50 per 1M, official pricing page Dec 2026); $0 on the free tier.
 
 **Next steps.** Redis-backed sessions/rate limits; trainer escalation
 dashboard; human-reviewed assessment rubric with wider phrasing coverage;

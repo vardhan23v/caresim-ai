@@ -57,7 +57,7 @@ but conversation turns return a recoverable 503 error (no fake AI replies).
 | Variable | Required | Purpose |
 |---|---|---|
 | `GEMINI_API_KEY` | For AI dialogue | Server-only Gemini credential |
-| `GEMINI_MODEL` | No (default `gemini-2.5-flash`) | Model identifier |
+| `GEMINI_MODEL` | No (default `gemini-3.5-flash-lite`) | Model identifier (2.5-flash is retired for new keys) |
 | `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN` | Prod multi-instance | Shared session storage |
 
 ## Verify
@@ -80,13 +80,13 @@ npx playwright install chromium && npm run test:e2e
 
 ## Cost per session (estimate)
 Gemini is the only metered service (browser voice is free; feedback is
-rule-based, $0). Per turn ≈ 1,400 input tokens (system prompt + last 12
-messages) + ≈120 output tokens (structured JSON). A 10-turn session ≈
-14k input / 1.2k output tokens. At Gemini 2.5 Flash-Lite paid rates
-($0.10 / $0.40 per 1M tokens, pricing page accessed Dec 2026) ≈ **$0.002**;
-at legacy 2.5 Flash rates ($0.30 / $2.50) ≈ **$0.007**. On the Gemini free
-tier the marginal cost is $0 within limits. Verify live usage in Google AI
-billing / the `gemini_usage` server logs.
+rule-based, $0). Measured live (Dec 2026, default model
+`gemini-3.5-flash-lite`): ≈575–660 input tokens (system prompt + last 12
+messages) + ≈50–65 output tokens per turn. A 10-turn session ≈ 6k input /
+0.6k output tokens. At paid rates for this model ($0.30 / $2.50 per 1M
+tokens, official pricing page accessed Dec 2026) ≈ **$0.003 per session**;
+$0 on the free tier within limits. Verify in Google AI billing / the
+`gemini_usage` server logs.
 
 ## Limitations
 See `DESIGN_NOTE.md`. In short: phrase-list assessment (English only),

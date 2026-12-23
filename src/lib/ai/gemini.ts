@@ -36,7 +36,9 @@ export async function generateMargaretResponse(
   try {
     res = await Promise.race([
       ai.models.generateContent({
-        model: process.env.GEMINI_MODEL ?? "gemini-2.5-flash",
+        // Default verified live Dec 2026: gemini-2.5-flash returns 404
+        // ("no longer available to new users") on current keys.
+        model: process.env.GEMINI_MODEL ?? "gemini-3.5-flash-lite",
         contents: history,
         config: {
           systemInstruction: buildSystemPrompt(session),
