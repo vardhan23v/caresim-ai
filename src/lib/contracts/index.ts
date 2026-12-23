@@ -83,4 +83,7 @@ export const feedbackSchema = z.object({
 export type Feedback = z.infer<typeof feedbackSchema>;
 
 // --- Voice UI states (shared frontend contract) ---
-export type VoiceState = "idle" | "listening" | "processing" | "speaking" | "error" | "completed";
+export type VoiceState =
+  | "idle" | "requesting_permission" | "listening" | "processing"
+  | "speaking" | "unavailable" | "network_error" | "permission_denied"
+  | "error" | "completed";

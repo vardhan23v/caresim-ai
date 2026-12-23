@@ -34,7 +34,16 @@ export function Avatar({ name = "Margaret Wilson", size = "lg" }: { name?: strin
 }
 
 const STATUS_LABEL: Record<VoiceState, string> = {
-  idle: "Ready", listening: "Listening…", processing: "Margaret is thinking…", speaking: "Margaret is speaking", error: "Something went wrong", completed: "Session completed",
+  idle: "Ready",
+  requesting_permission: "Waiting for microphone…",
+  listening: "Listening…",
+  processing: "Margaret is thinking…",
+  speaking: "Margaret is speaking",
+  unavailable: "Voice input unavailable — typing works",
+  network_error: "Voice connection problem — typing works",
+  permission_denied: "Microphone permission denied — typing works",
+  error: "Something went wrong",
+  completed: "Session completed",
 };
 export function StatusIndicator({ status }: { status: VoiceState }) {
   return (
@@ -48,7 +57,8 @@ export function StatusIndicator({ status }: { status: VoiceState }) {
 export function MessageBubble({ role, text, time }: { role: "student" | "margaret"; text: string; time?: string }) {
   const mine = role === "student";
   return (
-    <div className={`flex ${mine ? "justify-end" : "justify-start"}`}>
+    <div className={`flex items-end gap-2 ${mine ? "justify-end" : "justify-start"}`}>
+      {!mine && <Avatar size="sm" />}
       <div className={`max-w-[85%] rounded-2xl px-4 py-3 text-[15px] leading-relaxed shadow-sm ${
         mine ? "rounded-br-md bg-primary text-white" : "rounded-bl-md border border-border bg-surface"
       }`}>

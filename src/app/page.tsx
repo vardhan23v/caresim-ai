@@ -11,6 +11,13 @@ type Screen = "welcome" | "intro" | "live" | "escalated" | "feedback";
 const STATE_LABEL: Record<BehaviourState, string> = {
   hesitant: "Hesitant", defensive: "Defensive", resistant: "Resistant", comfortable: "Comfortable", cooperative: "Cooperative",
 };
+const STATE_HINT: Record<BehaviourState, string> = {
+  hesitant: "Still deciding how she feels about you.",
+  defensive: "On her guard — pace and pressure matter.",
+  resistant: "Firmly against a shower right now.",
+  comfortable: "Easing — trust is building.",
+  cooperative: "Feels heard and respected.",
+};
 
 export default function Home() {
   const [screen, setScreen] = useState<Screen>("welcome");
@@ -30,17 +37,39 @@ export default function Home() {
   const recognition = useSpeechRecognition({ onFinalTranscript: (t) => sendRef.current(t) });
   const synthesis = useSpeechSynthesis();
 
-  const voiceStatus: VoiceState = recognition.error || synthesis.error
-    ? "error"
+  // Voice state machine (derived from actual hook events, never simulated).
+  const [permissionRequestedAt, setPermissionRequestedAt] = useState<number | null>(null);
+  const [hideVoiceNote, setHideVoiceNote] = useState(false);
+  const [startedAt, setStartedAt] = useState<number | null>(null);
+  const [nowTick, setNowTick] = useState(() => Date.now());
+  const networkError = recognition.error?.includes("internet connection") ?? false;
+  const permissionDenied = recognition.error?.includes("denied") ?? false;
+  const voiceState: VoiceState = !recognition.supported ? "unavailable"
+    : networkError ? "network_error"
+    : permissionDenied ? "permission_denied"
+    : recognition.error || synthesis.error ? "error"
     : recognition.listening ? "listening"
     : busy ? "processing"
     : synthesis.speaking ? "speaking"
+    : permissionRequestedAt !== null && nowTick - permissionRequestedAt < 8000 ? "requesting_permission"
     : screen === "feedback" ? "completed"
     : "idle";
+  const elapsedSeconds = startedAt ? Math.max(0, Math.floor((nowTick - startedAt) / 1000)) : 0;
+  const elapsedLabel = `${String(Math.floor(elapsedSeconds / 60)).padStart(2, "0")}:${String(elapsedSeconds % 60).padStart(2, "0")}`;
+
+  useEffect(() => {
+    if (screen !== "live") return;
+    const id = setInterval(() => setNowTick(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, [screen]);
 
   useEffect(() => { screenRef.current?.focus({ preventScroll: true }); }, [screen]);
-  // Derived (no effect state): Chrome speech service unreachable on this network.
-  const voiceBlocked = recognition.error?.includes("internet connection") ?? false;
+  const startListening = useCallback(() => {
+    setPermissionRequestedAt(Date.now());
+    setHideVoiceNote(false);
+    recognition.start();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   useEffect(() => { scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" }); }, [messages, recognition.interimTranscript]);
 
   // Escalation: stop all audio immediately; roleplay never resumes this session.
@@ -92,6 +121,8 @@ export default function Home() {
       const data = (await res.json()) as { sessionId?: string; behaviourState?: BehaviourState; trust?: number; error?: string };
       if (!res.ok || !data.sessionId) throw new Error(data.error || "Could not start a session.");
       setSessionId(data.sessionId);
+      setStartedAt(Date.now());
+      setHideVoiceNote(false);
       setMessages([]);
       setTrust(data.trust ?? 45);
       setBehaviourState(data.behaviourState ?? "hesitant");
@@ -121,18 +152,18 @@ export default function Home() {
 
   const reset = () => {
     synthesis.stop(); recognition.stop();
+    setStartedAt(null); setPermissionRequestedAt(null); setHideVoiceNote(false);
     setScreen("welcome"); setSessionId(null); setMessages([]); setFeedback(null);
     setTrust(45); setBehaviourState("hesitant"); setError(""); setInput(""); setLastReply("");
   };
 
-  const voiceError = recognition.error || synthesis.error;
-
   return (
     <div id="screen-root" ref={screenRef} tabIndex={-1} className="mx-auto w-full max-w-6xl px-4 py-8 outline-none">
-      {(error || voiceError) && (
+      {/* App-level errors only. Voice problems appear once, contextually, by the mic control. */}
+      {error && (
         <div role="alert" className="mb-4 rounded-xl border border-danger/40 bg-surface px-4 py-3 text-sm text-danger">
-          {error || voiceError}{" "}
-          <button type="button" className="ml-2 font-semibold underline" onClick={() => { setError(""); recognition.clearError(); synthesis.clearError(); }}>Dismiss</button>
+          {error}{" "}
+          <button type="button" className="ml-2 font-semibold underline" onClick={() => setError("")}>Dismiss</button>
         </div>
       )}
 
@@ -149,6 +180,7 @@ export default function Home() {
               <Button onClick={() => setScreen("intro")}>Start simulation</Button>
               <Button variant="secondary" onClick={() => setScreen("intro")}>About the scenario</Button>
             </div>
+            <p className="mt-4 text-xs text-muted">Fictional training scenario — no real resident data is used; session content expires after two hours.</p>
             <ol className="mt-10 grid max-w-xl gap-3 sm:grid-cols-3" aria-label="How the simulation works">
               {[
                 ["1", "Meet Margaret", "An 82-year-old resident who does not want a shower today."],
@@ -177,6 +209,10 @@ export default function Home() {
               <li>Warms to patience, listening and being asked</li>
               <li>Has the right to decline personal care</li>
             </ul>
+            <blockquote className="mt-4 border-l-4 border-secondary pl-3 text-sm italic leading-relaxed text-ink/80">
+              “I had a good wash yesterday, I’m sure I did.”
+              <span className="mt-0.5 block text-xs not-italic text-muted">— Margaret (fictional resident)</span>
+            </blockquote>
             <h3 className="mt-5 text-sm font-semibold">Learning objectives</h3>
             <ul className="mt-1.5 list-disc space-y-1.5 pl-5 text-sm leading-relaxed text-ink/85">
               <li>Calm, empathetic communication</li>
@@ -228,7 +264,17 @@ export default function Home() {
 
       {screen === "live" && (
         <div className="grid items-start gap-5 lg:grid-cols-[340px_1fr]">
-          <Card className="lg:sticky lg:top-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-surface px-5 py-3 shadow-card lg:col-span-2">
+            <div>
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-muted">Current scenario</p>
+              <p className="font-semibold">This morning with Margaret</p>
+            </div>
+            <p className="text-sm text-muted" aria-label={`Session duration ${elapsedLabel}`}>
+              Duration <span className="font-semibold tabular-nums text-ink">{elapsedLabel}</span>
+            </p>
+            <Button type="button" variant="secondary" onClick={endSession} disabled={busy}>End session &amp; view feedback</Button>
+          </div>
+          <Card className="lg:sticky lg:top-24">
             <div className="flex items-center gap-4">
               <span className="relative">
                 {synthesis.speaking && <span aria-hidden className="listening-ring absolute inset-0 rounded-full bg-primary/40" />}
@@ -241,6 +287,7 @@ export default function Home() {
             </div>
             <div className="mt-4 space-y-3 text-sm">
               <p className="flex items-center gap-2"><span className="font-semibold">Behaviour:</span> <Badge>{STATE_LABEL[behaviourState]}</Badge></p>
+              <p className="text-xs text-muted">{STATE_HINT[behaviourState]}</p>
               <p><span className="font-semibold">Trust:</span> {trust}/100</p>
               <div>
                 <div className="h-2.5 rounded-full bg-secondary" role="img" aria-label={`Trust ${trust} out of 100`}>
@@ -248,10 +295,10 @@ export default function Home() {
                 </div>
                 <p aria-hidden className="mt-1 flex justify-between text-[11px] font-medium text-muted"><span>Guarded</span><span>Trusting</span></p>
               </div>
-              <p className="text-muted">Trust grows with patience and permission; it falls when Margaret feels rushed or pressured.</p>
+              <p className="text-muted">Trust grows with patience and permission; it falls when Margaret feels rushed or pressured. This is a training signal, not a scientific measurement.</p>
             </div>
             <hr className="my-4 border-border" />
-            <StatusIndicator status={voiceStatus} />
+            <StatusIndicator status={voiceState} />
             <div className="mt-3 flex flex-wrap gap-2">
               <Button variant="secondary" type="button" onClick={() => lastReply && synthesis.speak(lastReply)} disabled={!lastReply || !synthesis.supported}>Replay voice</Button>
               <Button variant="secondary" type="button" onClick={synthesis.stop} disabled={!synthesis.speaking}>Stop voice</Button>
@@ -284,12 +331,12 @@ export default function Home() {
                 <input id="student-input" value={input} disabled={busy}
                   onChange={(e) => setInput(e.target.value)}
                   placeholder={recognition.supported ? "Type, or press the microphone and speak…" : "Type your message…"}
-                  className="min-w-0 flex-1 rounded-lg border border-border bg-bg px-3 py-2.5 text-[15px]"
+                  className="min-w-0 flex-1 rounded-lg border border-border bg-bg px-3 py-3 text-base"
                   maxLength={1000} autoComplete="off" />
                 <span className="relative">
                   {recognition.listening && <span aria-hidden className="listening-ring absolute inset-0 rounded-full bg-danger/30" />}
-                  <Button type="button" onClick={() => (recognition.listening ? recognition.stop() : recognition.start())}
-                    disabled={!recognition.supported || busy || voiceBlocked}
+                  <Button type="button" onClick={() => (recognition.listening ? recognition.stop() : startListening())}
+                    disabled={!recognition.supported || busy || voiceState === "network_error" || voiceState === "permission_denied"}
                     aria-pressed={recognition.listening}
                     aria-label={recognition.listening ? "Stop listening" : "Start voice input"}>
                     {recognition.listening ? "Stop listening" : "Speak"}
@@ -297,25 +344,29 @@ export default function Home() {
                 </span>
                 <Button type="submit" disabled={busy || !input.trim()}>Send</Button>
               </div>
-              {voiceBlocked && (
+              {!hideVoiceNote && (voiceState === "network_error" || voiceState === "permission_denied" || voiceState === "unavailable" || voiceState === "error") && (
                 <div role="note" className="mt-3 flex flex-wrap items-center gap-2 rounded-xl bg-secondary/70 px-3 py-2">
-                  <p className="flex-1 text-xs leading-relaxed text-ink/85">
-                    Voice input can’t reach Chrome’s speech service on this network (no app can bypass that).
-                    Typing works throughout — or switch networks / turn off any VPN and retry.
+                  <p className="min-w-48 flex-1 text-xs leading-relaxed text-ink/85">
+                    {voiceState === "network_error" && "Voice input is temporarily unavailable. You can continue by typing."}
+                    {voiceState === "permission_denied" && "Microphone permission was denied. You can continue by typing, or allow access and retry."}
+                    {voiceState === "unavailable" && "Voice input isn't supported in this browser. You can continue by typing."}
+                    {voiceState === "error" && "Voice had a problem. You can continue by typing."}
                   </p>
-                  <Button type="button" variant="secondary" onClick={() => { recognition.clearError(); recognition.start(); }}>
-                    Retry voice input
+                  {(voiceState === "network_error" || voiceState === "permission_denied") && (
+                    <Button type="button" variant="secondary" onClick={() => { recognition.clearError(); startListening(); }}>
+                      Retry microphone
+                    </Button>
+                  )}
+                  <Button type="button" variant="ghost" onClick={() => { recognition.clearError(); synthesis.clearError(); setHideVoiceNote(true); }}>
+                    Dismiss
                   </Button>
                 </div>
               )}
-              <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-                <p className="text-xs text-muted">
-                  {recognition.supported
-                    ? "Voice input and Margaret’s voice work in supported browsers. Typing always works."
-                    : "Voice input isn't supported in this browser — typing works throughout."}
-                </p>
-                <Button type="button" variant="ghost" onClick={endSession} disabled={busy}>End session &amp; view feedback</Button>
-              </div>
+              <p className="mt-3 text-xs text-muted">
+                {recognition.supported
+                  ? "Voice input and Margaret’s voice work in supported browsers. Typing always works."
+                  : "Voice input isn't supported in this browser — typing works throughout."}
+              </p>
             </form>
           </Card>
         </div>
