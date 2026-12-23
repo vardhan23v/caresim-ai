@@ -39,6 +39,8 @@ export default function Home() {
     : "idle";
 
   useEffect(() => { screenRef.current?.focus({ preventScroll: true }); }, [screen]);
+  // Derived (no effect state): Chrome speech service unreachable on this network.
+  const voiceBlocked = recognition.error?.includes("internet connection") ?? false;
   useEffect(() => { scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" }); }, [messages, recognition.interimTranscript]);
 
   // Escalation: stop all audio immediately; roleplay never resumes this session.
@@ -287,7 +289,7 @@ export default function Home() {
                 <span className="relative">
                   {recognition.listening && <span aria-hidden className="listening-ring absolute inset-0 rounded-full bg-danger/30" />}
                   <Button type="button" onClick={() => (recognition.listening ? recognition.stop() : recognition.start())}
-                    disabled={!recognition.supported || busy}
+                    disabled={!recognition.supported || busy || voiceBlocked}
                     aria-pressed={recognition.listening}
                     aria-label={recognition.listening ? "Stop listening" : "Start voice input"}>
                     {recognition.listening ? "Stop listening" : "Speak"}
@@ -295,6 +297,17 @@ export default function Home() {
                 </span>
                 <Button type="submit" disabled={busy || !input.trim()}>Send</Button>
               </div>
+              {voiceBlocked && (
+                <div role="note" className="mt-3 flex flex-wrap items-center gap-2 rounded-xl bg-secondary/70 px-3 py-2">
+                  <p className="flex-1 text-xs leading-relaxed text-ink/85">
+                    Voice input can’t reach Chrome’s speech service on this network (no app can bypass that).
+                    Typing works throughout — or switch networks / turn off any VPN and retry.
+                  </p>
+                  <Button type="button" variant="secondary" onClick={() => { recognition.clearError(); recognition.start(); }}>
+                    Retry voice input
+                  </Button>
+                </div>
+              )}
               <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
                 <p className="text-xs text-muted">
                   {recognition.supported
