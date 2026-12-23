@@ -6,6 +6,7 @@ export interface UseSpeechSynthesisReturn {
   error: string | null;
   speak: (text: string) => void;
   stop: () => void;
+  clearError: () => void;
 }
 
 function pickVoice(
@@ -90,5 +91,7 @@ export function useSpeechSynthesis(): UseSpeechSynthesisReturn {
     setSpeaking(false);
   }, []);
 
-  return { supported, speaking, error, speak, stop };
+  const clearError = useCallback(() => setError(null), []);
+
+  return { supported, speaking, error, speak, stop, clearError };
 }

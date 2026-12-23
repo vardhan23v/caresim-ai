@@ -130,7 +130,7 @@ export default function Home() {
       {(error || voiceError) && (
         <div role="alert" className="mb-4 rounded-xl border border-danger/40 bg-surface px-4 py-3 text-sm text-danger">
           {error || voiceError}{" "}
-          <button type="button" className="ml-2 font-semibold underline" onClick={() => setError("")}>Dismiss</button>
+          <button type="button" className="ml-2 font-semibold underline" onClick={() => { setError(""); recognition.clearError(); synthesis.clearError(); }}>Dismiss</button>
         </div>
       )}
 
