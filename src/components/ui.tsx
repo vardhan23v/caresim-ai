@@ -56,15 +56,27 @@ export function StatusIndicator({ status }: { status: VoiceState }) {
 
 export function MessageBubble({ role, text, time }: { role: "student" | "margaret"; text: string; time?: string }) {
   const mine = role === "student";
+  if (!mine) {
+    // Margaret speaks as prose, not a chat bubble — an interview/editorial voice.
+    return (
+      <div className="flex gap-3">
+        <Avatar size="sm" />
+        <div className="min-w-0 max-w-[42rem]">
+          <p className="flex flex-wrap items-baseline gap-x-2 text-xs font-semibold text-primary-dark">
+            Margaret Wilson
+            {time && <time className="font-normal text-muted">{time}</time>}
+          </p>
+          <p className="mt-1 font-display text-[17px] leading-relaxed text-ink/90">{text}</p>
+        </div>
+      </div>
+    );
+  }
   return (
-    <div className={`flex items-end gap-2 ${mine ? "justify-end" : "justify-start"}`}>
-      {!mine && <Avatar size="sm" />}
-      <div className={`max-w-[85%] rounded-2xl px-4 py-3 text-[15px] leading-relaxed shadow-sm ${
-        mine ? "rounded-br-md bg-primary text-white" : "rounded-bl-md border border-border bg-surface"
-      }`}>
-        <p className={`mb-1 flex items-baseline justify-between gap-3 text-xs font-semibold ${mine ? "text-white/85" : "text-primary-dark"}`}>
-          <span>{mine ? "You" : "Margaret Wilson"}</span>
-          {time && <time className={`text-[11px] font-normal ${mine ? "text-white/70" : "text-muted"}`}>{time}</time>}
+    <div className="flex justify-end">
+      <div className="max-w-[85%] rounded-2xl rounded-br-md bg-primary px-4 py-3 text-[15px] leading-relaxed text-white shadow-sm sm:max-w-[70%]">
+        <p className="mb-1 flex items-baseline justify-between gap-3 text-xs font-semibold text-white/85">
+          <span>You</span>
+          {time && <time className="text-[11px] font-normal text-white/70">{time}</time>}
         </p>
         <p>{text}</p>
       </div>
@@ -75,7 +87,7 @@ export function MessageBubble({ role, text, time }: { role: "student" | "margare
 export function AlertPanel({ title, children }: { title: string; children: ReactNode }) {
   return (
     <div role="alert" className="rounded-2xl border border-warning/50 bg-[#FBF3E6] p-6 shadow-sm">
-      <h2 className="text-lg font-semibold text-ink">{title}</h2>
+      <h2 className="font-display text-2xl font-semibold text-ink">{title}</h2>
       <div className="mt-2 space-y-2 text-[15px] leading-relaxed text-ink/90">{children}</div>
     </div>
   );
@@ -89,53 +101,44 @@ function scoreBand(score: number): string {
   return "Needs practice";
 }
 
+/** One debrief section: narrative first, number quiet. No charts. */
 export function ScoreCard({ category }: { category: CategoryFeedback }) {
-  const r = 26;
-  const circumference = 2 * Math.PI * r;
-  const stroke = category.score >= 70 ? "var(--color-primary)" : category.score >= 40 ? "var(--color-warning)" : "var(--color-danger)";
   return (
-    <Card>
-      <div className="flex items-center justify-between gap-3">
+    <section aria-label={`${category.category} debrief`} className="border-t border-border pt-6">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h3 className="font-display text-2xl font-semibold">{category.category}</h3>
+        <p role="img" aria-label={`${category.category} score ${category.score} out of 100`} className="text-sm text-muted">
+          <span className="text-base font-semibold tabular-nums text-ink">{category.score}</span>/100 · {scoreBand(category.score)}
+        </p>
+      </div>
+      <div className="mt-4 grid gap-6 sm:grid-cols-2">
         <div>
-          <h3 className="text-base font-semibold">{category.category}</h3>
-          <p className="mt-0.5 text-xs font-medium uppercase tracking-wide text-muted">{scoreBand(category.score)}</p>
+          <h4 className="text-xs font-semibold uppercase tracking-wider text-primary-dark">What went well</h4>
+          {category.strengths.length > 0 ? (
+            <ul className="mt-2 space-y-1.5 text-[15px] leading-relaxed text-ink/90">
+              {category.strengths.map((s, i) => <li key={i}>{s}</li>)}
+            </ul>
+          ) : <p className="mt-2 text-sm text-muted">No clear strengths evidenced in this conversation yet.</p>}
         </div>
-        <div className="relative grid size-16 shrink-0 place-items-center" role="img" aria-label={`${category.category} score ${category.score} out of 100`}>
-          <svg viewBox="0 0 64 64" className="absolute inset-0 -rotate-90" aria-hidden="true">
-            <circle cx="32" cy="32" r={r} fill="none" strokeWidth="6" className="stroke-secondary" />
-            <circle cx="32" cy="32" r={r} fill="none" strokeWidth="6" strokeLinecap="round" stroke={stroke}
-              strokeDasharray={circumference} strokeDashoffset={circumference * (1 - category.score / 100)} />
-          </svg>
-          <span className="text-lg font-bold text-ink">{category.score}<span className="text-[11px] font-medium text-muted">/100</span></span>
+        <div>
+          <h4 className="text-xs font-semibold uppercase tracking-wider text-primary-dark">To practise</h4>
+          {category.improvements.length > 0 ? (
+            <ul className="mt-2 space-y-1.5 text-[15px] leading-relaxed text-ink/90">
+              {category.improvements.map((s, i) => <li key={i}>{s}</li>)}
+            </ul>
+          ) : <p className="mt-2 text-sm text-muted">Nothing flagged — keep doing this.</p>}
         </div>
       </div>
       {category.evidence.length > 0 && (
-        <div className="mt-4">
-          <h4 className="text-sm font-semibold">Evidence from your conversation</h4>
-          <ul className="mt-1 list-disc space-y-1 pl-5 text-sm text-ink/85">
-            {category.evidence.map((e, i) => <li key={i}>{e}</li>)}
+        <div className="mt-5">
+          <h4 className="text-xs font-semibold uppercase tracking-wider text-muted">From your conversation</h4>
+          <ul className="mt-2 space-y-2">
+            {category.evidence.map((e, i) => (
+              <li key={i} className="border-l-2 border-secondary pl-3 font-display text-[15px] italic leading-relaxed text-ink/80">{e}</li>
+            ))}
           </ul>
         </div>
       )}
-      {category.strengths.length > 0 && (
-        <div className="mt-4">
-          <h4 className="text-sm font-semibold">Strengths</h4>
-          <ul className="mt-1 list-disc space-y-1 pl-5 text-sm text-ink/85">
-            {category.strengths.map((s, i) => <li key={i}>{s}</li>)}
-          </ul>
-        </div>
-      )}
-      {category.improvements.length > 0 && (
-        <div className="mt-4">
-          <h4 className="text-sm font-semibold">Improvements to practise</h4>
-          <ul className="mt-1 list-disc space-y-1 pl-5 text-sm text-ink/85">
-            {category.improvements.map((s, i) => <li key={i}>{s}</li>)}
-          </ul>
-        </div>
-      )}
-      {category.evidence.length === 0 && category.strengths.length === 0 && category.improvements.length === 0 && (
-        <p className="mt-4 text-sm text-muted">No evidence recorded in this category.</p>
-      )}
-    </Card>
+    </section>
   );
 }
