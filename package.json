@@ -7,15 +7,12 @@
     "build": "next build",
     "start": "next start",
     "lint": "tsc --noEmit",
-    "test": "vitest run",
     "test:e2e": "playwright test"
   },
   "dependencies": {
-    "@google/genai": "^3.12.0",
     "next": "^16.5.3",
     "react": "^19.2.0",
-    "react-dom": "^19.2.0",
-    "zod": "^4.6.7"
+    "react-dom": "^19.2.0"
   },
   "devDependencies": {
     "@playwright/test": "^1.57.0",
@@ -24,7 +21,6 @@
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
     "tailwindcss": "^4.3.5",
-    "typescript": "^5.9.0",
-    "vitest": "^4.0.0"
+    "typescript": "^5.9.0"
   }
 }
