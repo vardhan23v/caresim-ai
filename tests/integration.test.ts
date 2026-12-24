@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 
-// Mock Gemini at the module boundary: integration verifies contracts, safety
-// ordering and persistence — not the live model (tested separately/blocked).
-vi.mock("@/lib/ai/gemini", () => ({
-  generateMargaretResponse: vi.fn(async () => ({
+// Mock the LangChain model service at the module boundary: integration
+// verifies contracts, safety ordering and persistence — not the live model.
+vi.mock("@/lib/agent/services/model", () => ({
+  invokeMargaret: vi.fn(async () => ({
     response: {
       dialogue: "Oh, hello dear. I don't think I need a shower today, thank you.",
       emotionalState: "hesitant",
