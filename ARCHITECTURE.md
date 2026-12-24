@@ -68,3 +68,10 @@ No new required variables; local dev works with the in-memory fallback.
 `tests/graph.test.ts` (state transitions, safety-before-model, isolation,
 validation failure, concurrency), existing engine/integration suites
 (model service mocked — no real key needed), Playwright E2E unchanged.
+
+## Verification (this branch)
+- Live local run: real LangChain/Gemini turn returned structured dialogue
+  with usage (587 in / 55 out tokens); distress phrase escalated with no
+  model call. Safety-before-model is also asserted in `tests/graph.test.ts`
+  (mock call count = 0 on the distress path).
+- Preview deployment of this branch is verified separately (see PR).
