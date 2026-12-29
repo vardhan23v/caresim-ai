@@ -1,9 +1,17 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { AlertPanel, Avatar, Badge, Button, Card, MessageBubble, ScoreCard, StatusIndicator } from "@/components/ui";
 import { useSpeechRecognition, useSpeechSynthesis } from "@/hooks/voice";
-import type { BehaviourState, ChatResponse, Feedback, Message, VoiceState } from "@/lib/contracts";
+import type { BehaviourState, ChatResponse, Difficulty, Feedback, Message, ScenarioId, VoiceState } from "@/lib/contracts";
+import { SCENARIOS, SCENARIO_IDS } from "@/lib/scenarios";
+
+const HISTORY_KEY = "caresim-history-v1";
+interface HistoryEntry { at: number; scenarioId: ScenarioId; communication: number; consent: number; dignity: number; turns: number }
+function subscribeHistory(cb: () => void): () => void {
+  window.addEventListener("caresim-history", cb);
+  return () => window.removeEventListener("caresim-history", cb);
+}
 import { ESCALATION_MESSAGE, SAFETY_DISCLAIMER } from "@/lib/safety";
 
 type Screen = "welcome" | "intro" | "live" | "escalated" | "feedback";
@@ -30,6 +38,14 @@ export default function Home() {
   const [behaviourState, setBehaviourState] = useState<BehaviourState>("hesitant");
   const [feedback, setFeedback] = useState<Feedback | null>(null);
   const [lastReply, setLastReply] = useState("");
+  const [scenarioId, setScenarioId] = useState<ScenarioId>("shower");
+  const [difficulty, setDifficulty] = useState<Difficulty>("standard");
+  const [hint, setHint] = useState<string | null>(null);
+  const historyRaw = useSyncExternalStore(subscribeHistory, () => window.localStorage.getItem(HISTORY_KEY) ?? "", () => "");
+  const history: HistoryEntry[] = useMemo(() => {
+    try { const p = JSON.parse(historyRaw || "[]") as unknown; return Array.isArray(p) ? p as HistoryEntry[] : []; }
+    catch { return []; }
+  }, [historyRaw]);
   const screenRef = useRef<HTMLDivElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const sendRef = useRef<(text: string) => void>(() => undefined);
@@ -107,6 +123,7 @@ export default function Home() {
       }
       setTrust(data.trust);
       setBehaviourState(data.behaviourState);
+      setHint(data.hint ?? null);
       setMessages((m) => [...m, { role: "margaret", text: data.dialogue!, at: Date.now() }]);
       setLastReply(data.dialogue);
       synthesis.speak(data.dialogue);
@@ -121,7 +138,10 @@ export default function Home() {
   const startSession = async () => {
     setError("");
     try {
-      const res = await fetch("/api/session", { method: "POST" });
+      const res = await fetch("/api/session", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ scenarioId, difficulty }),
+      });
       const data = (await res.json()) as { sessionId?: string; behaviourState?: BehaviourState; trust?: number; error?: string };
       if (!res.ok || !data.sessionId) throw new Error(data.error || "Could not start a session.");
       setSessionId(data.sessionId);
@@ -148,17 +168,49 @@ export default function Home() {
       const data = (await res.json()) as { feedback?: Feedback; error?: string };
       if (!res.ok || !data.feedback) throw new Error(data.error || "Could not generate feedback.");
       setFeedback(data.feedback);
+      try {
+        const entry: HistoryEntry = {
+          at: Date.now(), scenarioId,
+          communication: data.feedback.communication.score,
+          consent: data.feedback.consent.score,
+          dignity: data.feedback.dignity.score,
+          turns: data.feedback.studentTurns,
+        };
+        const existing = historyRaw ? (JSON.parse(historyRaw) as HistoryEntry[]) : [];
+        window.localStorage.setItem(HISTORY_KEY, JSON.stringify([entry, ...existing].slice(0, 20)));
+        window.dispatchEvent(new Event("caresim-history"));
+      } catch { /* private mode — history is best-effort only */ }
       setScreen("feedback");
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not generate feedback.");
     } finally { setBusy(false); }
   };
 
+  const downloadDebrief = () => {
+    if (!feedback) return;
+    const lines = [
+      "# CareSim AI — Debrief", "", SCENARIOS[scenarioId].title, new Date().toLocaleString("en-GB"), "",
+      feedback.overallSummary, "",
+      ...[feedback.communication, feedback.consent, feedback.dignity].flatMap((c) => [
+        `## ${c.category} — ${c.score}/100`, "",
+        ...c.evidence.map((e) => `- Evidence: ${e}`),
+        ...c.strengths.map((s) => `- Strength: ${s}`),
+        ...c.improvements.map((s) => `- Practise: ${s}`), "",
+      ]),
+      "## Transcript", "",
+      ...messages.map((m) => `**${m.role === "student" ? "You" : "Margaret"}:** ${m.text}`),
+    ];
+    const url = URL.createObjectURL(new Blob([lines.join("\n")], { type: "text/markdown" }));
+    const a = document.createElement("a");
+    a.href = url; a.download = "caresim-debrief.md"; a.click();
+    URL.revokeObjectURL(url);
+  };
+
   const reset = () => {
     synthesis.stop(); recognition.stop();
     setStartedAt(null); setPermissionRequestedAt(null); setHideVoiceNote(false);
     setScreen("welcome"); setSessionId(null); setMessages([]); setFeedback(null);
-    setTrust(45); setBehaviourState("hesitant"); setError(""); setInput(""); setLastReply("");
+    setTrust(45); setBehaviourState("hesitant"); setError(""); setInput(""); setLastReply(""); setHint(null);
   };
 
   return (
@@ -188,6 +240,31 @@ export default function Home() {
             </div>
             <p className="mt-4 text-xs text-muted">Fictional training scenario — no real resident data is used; session content expires after two hours.</p>
 
+            <fieldset className="mt-9 max-w-xl">
+              <legend className="text-xs font-semibold uppercase tracking-[0.18em] text-muted">Choose a scenario</legend>
+              <div className="mt-3 space-y-2">
+                {SCENARIO_IDS.map((id) => (
+                  <label key={id} className={`flex cursor-pointer gap-3 rounded-xl border p-3 transition ${scenarioId === id ? "border-primary bg-secondary/50" : "border-border bg-surface hover:border-primary/50"}`}>
+                    <input type="radio" name="scenario" value={id} checked={scenarioId === id}
+                      onChange={() => setScenarioId(id)} className="mt-1 size-4 shrink-0 accent-primary" />
+                    <span>
+                      <span className="block text-[15px] font-medium">{SCENARIOS[id].title}</span>
+                      <span className="block text-sm text-muted">{SCENARIOS[id].tagline}</span>
+                    </span>
+                  </label>
+                ))}
+              </div>
+              <label htmlFor="difficulty" className="mt-4 block text-sm font-medium text-muted">
+                Starting point
+                <select id="difficulty" value={difficulty} onChange={(e) => setDifficulty(e.target.value as Difficulty)}
+                  className="mt-1.5 block min-h-11 w-full rounded-lg border border-border bg-surface px-3 py-2 text-[15px] text-ink sm:w-72">
+                  <option value="gentle">Gentle start — Margaret warmer</option>
+                  <option value="standard">Standard start</option>
+                  <option value="guarded">Guarded start — Margaret wary</option>
+                </select>
+              </label>
+            </fieldset>
+
             <ol className="mt-10 flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-muted" aria-label="Simulation journey">
               <li className="flex items-center gap-2"><span aria-hidden className="size-2 rounded-full bg-primary" /> Scenario</li>
               <li aria-hidden className="h-px w-8 bg-border" />
@@ -207,6 +284,29 @@ export default function Home() {
                 ].map((item) => <li key={item} className="py-2.5">{item}</li>)}
               </ul>
             </div>
+
+            {history.length > 0 && (
+              <div className="mt-10 max-w-xl">
+                <div className="flex items-baseline justify-between gap-3">
+                  <h2 className="text-xs font-semibold uppercase tracking-[0.18em] text-muted">Your previous sessions</h2>
+                  <button type="button" className="min-h-11 text-xs font-medium text-primary-dark underline"
+                    onClick={() => { window.localStorage.removeItem(HISTORY_KEY); window.dispatchEvent(new Event("caresim-history")); }}>
+                    Clear history
+                  </button>
+                </div>
+                <ul className="mt-1 divide-y divide-border text-sm text-ink/85">
+                  {history.map((h, i) => (
+                    <li key={i} className="flex flex-wrap items-baseline justify-between gap-2 py-2.5">
+                      <span className="font-medium">{SCENARIOS[h.scenarioId]?.title ?? h.scenarioId}</span>
+                      <span className="text-muted">
+                        {new Date(h.at).toLocaleDateString("en-GB")} · Communication {h.communication} · Consent {h.consent} · Dignity {h.dignity}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+                <p className="text-xs text-muted">Saved only on this device — nothing is uploaded.</p>
+              </div>
+            )}
           </div>
 
           <div className="relative mx-auto w-full max-w-sm pb-10 lg:max-w-none">
@@ -235,31 +335,25 @@ export default function Home() {
       {screen === "intro" && (
         <div className="mx-auto max-w-3xl">
           <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary">Scenario introduction</p>
-          <h1 className="mt-3 font-display text-4xl font-semibold leading-tight sm:text-5xl">This morning with Margaret</h1>
-          <p className="mt-5 text-[17px] leading-relaxed text-ink/85">
-            Margaret lives at the care home. Her care plan suggests a shower today, but Margaret does not want one.
-            She believes she washed yesterday, dislikes feeling rushed in her own home, and worries about slipping.
-            Your task is to talk with her — not to secure compliance.
-          </p>
-          <blockquote className="mt-6 border-l-4 border-secondary pl-4 font-display text-lg italic leading-relaxed text-ink/80">
-            “A girl likes to take her time, that’s all.”
-          </blockquote>
+          <h1 className="mt-3 font-display text-4xl font-semibold leading-tight sm:text-5xl">{SCENARIOS[scenarioId].title}</h1>
+          <p className="mt-5 text-[17px] leading-relaxed text-ink/85">{SCENARIOS[scenarioId].intro}</p>
+          {scenarioId === "shower" && (
+            <blockquote className="mt-6 border-l-4 border-secondary pl-4 font-display text-lg italic leading-relaxed text-ink/80">
+              “A girl likes to take her time, that’s all.”
+            </blockquote>
+          )}
 
           <div className="mt-10 grid gap-10 sm:grid-cols-2">
             <div className="border-t-2 border-primary/40 pt-4">
               <h2 className="font-display text-xl font-semibold">How to speak with her</h2>
               <ul className="mt-3 list-disc space-y-2 pl-5 text-[15px] leading-relaxed text-ink/85">
-                <li>Introduce yourself and listen first</li>
-                <li>Use her name; speak calmly, without rushing</li>
-                <li>Explain gently, and check she follows</li>
+                {SCENARIOS[scenarioId].guidance.map((g) => <li key={g}>{g}</li>)}
               </ul>
             </div>
             <div className="border-t-2 border-primary/40 pt-4">
               <h2 className="font-display text-xl font-semibold">Consent &amp; dignity</h2>
               <ul className="mt-3 list-disc space-y-2 pl-5 text-[15px] leading-relaxed text-ink/85">
-                <li>Ask permission; offer real choices</li>
-                <li>Accept “no” gracefully — it is a valid outcome</li>
-                <li>Protect privacy; support her independence</li>
+                {SCENARIOS[scenarioId].consentNotes.map((g) => <li key={g}>{g}</li>)}
               </ul>
             </div>
           </div>
@@ -280,7 +374,7 @@ export default function Home() {
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
             <p className="text-sm text-muted">
               <span className="font-semibold uppercase tracking-wider text-[11px]">Scenario&nbsp;</span>
-              <span className="font-medium text-ink">This morning with Margaret</span>
+              <span className="font-medium text-ink">{SCENARIOS[scenarioId].title}</span>
             </p>
             <p className="text-sm text-muted" aria-label={`Session duration ${elapsedLabel}`}>
               <span className="font-semibold tabular-nums text-ink">{elapsedLabel}</span>
@@ -323,6 +417,14 @@ export default function Home() {
           </div>
 
           <div className="sticky bottom-0 bg-bg/95 pb-2 pt-3 backdrop-blur">
+            {hint && (
+              <div role="note" className="mb-3 flex items-start gap-2 rounded-xl border border-border bg-surface px-3 py-2">
+                <p className="flex-1 text-xs leading-relaxed text-ink/85">
+                  <span className="font-semibold text-primary-dark">Coach tip · </span>{hint}
+                </p>
+                <Button type="button" variant="ghost" className="min-h-11 px-2 text-xs" onClick={() => setHint(null)}>Dismiss</Button>
+              </div>
+            )}
             <form onSubmit={(e) => { e.preventDefault(); void send(input); }}>
               <label htmlFor="student-input" className="text-sm font-medium">Your message to Margaret</label>
               <div className="mt-2 flex items-center gap-2 rounded-2xl border border-border bg-surface p-2 shadow-card">
@@ -421,7 +523,11 @@ export default function Home() {
             <p className="mt-2 text-sm text-muted">{feedback.studentTurns} student turn{feedback.studentTurns === 1 ? "" : "s"} assessed. Every score above is based on quoted evidence from your transcript.</p>
           </div>
 
-          <Button className="mt-10" onClick={reset}>Return to welcome screen</Button>
+          <div className="mt-10 flex flex-wrap items-center gap-3">
+            <Button onClick={reset}>Return to welcome screen</Button>
+            <Button variant="secondary" type="button" onClick={downloadDebrief}>Download debrief (.md)</Button>
+            <Button variant="ghost" type="button" onClick={() => window.print()}>Print debrief</Button>
+          </div>
         </div>
       )}
     </div>
