@@ -11,6 +11,7 @@ export const GraphState = Annotation.Root({
   escalate: Annotation<boolean>,
   escalationReason: Annotation<string | null>,
   response: Annotation<MargaretResponse | undefined>,
+  hint: Annotation<string | null>,
   usage: Annotation<{ inputTokens: number; outputTokens: number } | undefined>,
   error: Annotation<string | null>,
 });
@@ -22,6 +23,7 @@ export interface ChatGraphState {
   escalate: boolean;
   escalationReason: string | null;
   response: MargaretResponse | undefined;
+  hint: string | null;
   usage: { inputTokens: number; outputTokens: number } | undefined;
   error: string | null;
 }
@@ -31,4 +33,4 @@ export type ChatOutcome =
   | { kind: "ended" }
   | { kind: "escalated"; session: Session; reason: string }
   | { kind: "error"; message: string }
-  | { kind: "response"; session: Session; response: MargaretResponse; usage: { inputTokens: number; outputTokens: number } };
+  | { kind: "response"; session: Session; response: MargaretResponse; hint: string | null; usage: { inputTokens: number; outputTokens: number } };

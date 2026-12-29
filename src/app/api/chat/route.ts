@@ -1,13 +1,13 @@
 import { NextResponse } from "next/server";
 import { chatRequestSchema, type ChatResponse } from "@/lib/contracts";
 import { runChatWorkflow } from "@/lib/agent/graph";
-import { rateLimited } from "@/lib/rate-limit";
+import { rateLimitedAsync } from "@/lib/rate-limit";
 
 // Thin HTTP adapter over the LangGraph workflow. Safety runs inside the
 // graph before any model call; contracts/status codes unchanged.
 export async function POST(req: Request) {
   const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "local";
-  if (rateLimited(ip)) return NextResponse.json({ error: "Too many requests — please wait a moment." }, { status: 429 });
+  if (await rateLimitedAsync(ip)) return NextResponse.json({ error: "Too many requests — please wait a moment." }, { status: 429 });
 
   const parsed = chatRequestSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "Invalid request." }, { status: 400 });
@@ -30,6 +30,7 @@ export async function POST(req: Request) {
         escalationReason: outcome.reason,
         behaviourState: outcome.session.behaviourState,
         trust: outcome.session.trust,
+        hint: null,
       };
       return NextResponse.json(body);
     }
@@ -49,6 +50,7 @@ export async function POST(req: Request) {
         escalationReason: null,
         behaviourState: outcome.session.behaviourState,
         trust: outcome.session.trust,
+        hint: outcome.hint,
         usage: outcome.usage,
       };
       return NextResponse.json(body);

@@ -119,6 +119,16 @@ describe("LangGraph chat workflow", () => {
       .toEqual(["First message", "Second message"]);
   });
 
+  it("coach hint surfaces on forceful turns, absent on neutral turns", async () => {
+    const id = await seedSession();
+    const forceful = await runChatWorkflow(id, "You must hurry up and just do it right now");
+    expect(forceful.kind).toBe("response");
+    if (forceful.kind === "response") expect(forceful.hint).toMatch(/rushed|permission/i);
+    const neutral = await runChatWorkflow(id, "Hello Margaret, nice morning.");
+    expect(neutral.kind).toBe("response");
+    if (neutral.kind === "response") expect(neutral.hint).toBeNull();
+  });
+
   it("structured schema rejects malformed model output (contract)", () => {
     expect(margaretResponseSchema.safeParse({ dialogue: "hi" }).success).toBe(false);
     expect(margaretResponseSchema.safeParse({
