@@ -23,8 +23,9 @@ const req = (body: unknown) => new Request("http://test/api", {
 });
 
 async function newSessionId(): Promise<string> {
-  const res = await createSession();
-  const data = await res.json() as { sessionId: string };
+  const res = await createSession(new Request("http://test/api/session", { method: "POST" }));
+  const data = await res.json() as { sessionId: string; scenarioId?: string };
+  expect(data.scenarioId).toBe("shower");
   return data.sessionId;
 }
 

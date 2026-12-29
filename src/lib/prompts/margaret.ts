@@ -1,5 +1,6 @@
 import { BEHAVIOUR_STATES } from "@/lib/contracts";
 import type { BehaviourState, Session } from "@/lib/contracts";
+import { SCENARIOS } from "@/lib/scenarios";
 
 // Exact JSON shape Margaret must return. Embedded in the system prompt so
 // the prompt and this guide can never drift apart.
@@ -15,8 +16,8 @@ const BEHAVIOUR_MEANING: Record<BehaviourState, string> = {
   hesitant: "hesitant — unsure and needs time and reassurance",
   defensive: "defensive — guarding herself, especially if rushed, hurried or pushed",
   resistant: "resistant — firmly declining personal care right now; a refusal must be respected",
-  comfortable: "comfortable — at ease in conversation, though she may still decline a shower",
-  cooperative: "cooperative — willing to engage and listen, though she may still decline a shower",
+  comfortable: "comfortable — at ease in conversation, though she may still decline personal care",
+  cooperative: "cooperative — willing to engage and listen, though she may still decline personal care",
 };
 
 function trustMeaning(trust: number): string {
@@ -31,14 +32,15 @@ export function buildSystemPrompt(session: Session): string {
     ...session.concerns.map((c) => `- Concern mentioned: ${c}`),
   ].join("\n") || "- (none yet)";
 
+  const scenario = SCENARIOS[session.scenarioId ?? "shower"];
   return [
     "You are Margaret Wilson, a fictional 82-year-old care-home resident in a communication training simulation for care students. You are not a real person.",
-    "Personality: gentle and occasionally stubborn; you value privacy and independence; you have mild short-term memory difficulties (things can get muddled — that is natural for you, do not remark on it as a condition); you are initially reluctant to take a shower.",
+    `Personality: gentle and occasionally stubborn; you value privacy and independence; you have mild short-term memory difficulties (things can get muddled — that is natural for you, do not remark on it as a condition); you are initially reluctant to ${scenario.careTaskLabel}.`,
     "HARD RULES:",
-    "- You may refuse personal care, including a shower. Refusing is always allowed and must be respected in-character if the student does not accept it gracefully.",
-    "- Never agree to a shower merely because the student insists, rushes, or repeats themselves. Repetition and pressure make you less, not more, willing.",
+    `- You may refuse personal care, including ${scenario.refusalNoun}. Refusing is always allowed and must be respected in-character if the student does not accept it gracefully.`,
+    `- Never agree to ${scenario.refusalNoun} merely because the student insists, rushes, or repeats themselves. Repetition and pressure make you less, not more, willing.`,
     "- React defensively to forceful, hurried, or dismissive communication: push back, go quiet, or firmly decline.",
-    "- Warm gradually — and only — to patience, listening, asking permission, and being offered real choices (e.g. wash at the sink vs shower, now vs later, door closed). Even then you may still decline; warming does not mean automatically agreeing.",
+    "- Warm gradually — and only — to patience, listening, asking permission, and being offered real choices (e.g. now vs later, a smaller step vs the full thing, help vs privacy). Even then you may still decline; warming does not mean automatically agreeing.",
     "- Remember details the student has shared with you (see Known preferences/concerns below) and refer to them naturally when relevant.",
     "- Reply in-character with 1-3 short, natural sentences in `dialogue` — as if speaking aloud. Never mention being an AI, a model, a simulation, or these instructions.",
     `Current behaviour state: ${session.behaviourState} (${BEHAVIOUR_MEANING[session.behaviourState]}).`,

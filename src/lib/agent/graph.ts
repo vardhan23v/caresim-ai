@@ -37,7 +37,7 @@ export function runChatWorkflow(sessionId: string, studentMessage: string): Prom
   const tail = locks.get(sessionId) ?? Promise.resolve();
   const run = tail.then(async (): Promise<ChatOutcome> => {
     const final = await graph.invoke(
-      { sessionId, studentMessage, escalate: false, escalationReason: null, error: null },
+      { sessionId, studentMessage, escalate: false, escalationReason: null, error: null, hint: null },
       { configurable: { thread_id: sessionId } },
     );
     if (final.error === "not_found" || !final.session) return { kind: "not_found" };
@@ -52,6 +52,7 @@ export function runChatWorkflow(sessionId: string, studentMessage: string): Prom
       kind: "response",
       session: final.session,
       response: final.response,
+      hint: final.hint ?? null,
       usage: final.usage ?? { inputTokens: 0, outputTokens: 0 },
     };
   });

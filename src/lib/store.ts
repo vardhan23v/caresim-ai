@@ -22,6 +22,9 @@ async function redis(cmd: string[]): Promise<unknown> {
 }
 
 export async function saveSession(s: Session): Promise<void> {
+  // Opportunistic cleanup of expired in-memory sessions.
+  const now = Date.now();
+  for (const [id, existing] of mem) if (existing.expiresAt <= now) mem.delete(id);
   mem.set(s.id, s);
   try { await redis(["SETEX", `session:${s.id}`, String(TTL_SECONDS), JSON.stringify(s)]); } catch { /* fall back to memory */ }
 }

@@ -16,8 +16,22 @@ export const messageSchema = z.object({
   at: z.number(),
 });
 
+export const SCENARIO_IDS = ["shower", "medication", "mealtime"] as const;
+export type ScenarioId = (typeof SCENARIO_IDS)[number];
+export const scenarioIdSchema = z.enum(SCENARIO_IDS);
+
+export const DIFFICULTIES = ["gentle", "standard", "guarded"] as const;
+export type Difficulty = (typeof DIFFICULTIES)[number];
+export const difficultySchema = z.enum(DIFFICULTIES);
+
+export const sessionCreateSchema = z.object({
+  scenarioId: scenarioIdSchema.optional().default("shower"),
+  difficulty: difficultySchema.optional().default("standard"),
+});
+
 export type SessionStatus = "active" | "escalated" | "ended";
 export interface Session {
+  scenarioId: ScenarioId;
   id: string;
   status: SessionStatus;
   createdAt: number;
@@ -56,6 +70,8 @@ export interface ChatResponse {
   escalationReason: string | null;
   behaviourState: BehaviourState;
   trust: number;
+  /** Deterministic coach tip from tone analysis, or null. Additive field. */
+  hint: string | null;
   usage?: { inputTokens: number; outputTokens: number };
 }
 

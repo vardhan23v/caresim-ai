@@ -1,4 +1,5 @@
-import type { BehaviourState, Session } from "@/lib/contracts";
+import type { BehaviourState, Difficulty, ScenarioId, Session } from "@/lib/contracts";
+import { DIFFICULTY_TRUST } from "@/lib/scenarios";
 
 // Memory + tone engine (deterministic, independent of the LLM).
 // Tracks trust/behavioural state from how the student communicates so
@@ -35,13 +36,19 @@ export function deriveBehaviourState(trust: number): BehaviourState {
   return "cooperative";
 }
 
-export function createSession(id: string): Session {
+export function createSession(
+  id: string,
+  scenarioId: ScenarioId = "shower",
+  difficulty: Difficulty = "standard",
+): Session {
   const now = Date.now();
+  const trust = DIFFICULTY_TRUST[difficulty];
   return {
     id,
+    scenarioId,
     status: "active",
-    trust: 45,
-    behaviourState: "hesitant",
+    trust,
+    behaviourState: deriveBehaviourState(trust),
     conversationHistory: [],
     preferences: [],
     concerns: [],
